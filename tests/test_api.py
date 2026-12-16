@@ -93,6 +93,22 @@ def test_report_and_filters(client):
     assert any(m["text"] == "Bedava bonus için tıkla" for m in spam_items)
 
 
+@pytest.mark.parametrize(
+    ("q", "expected"),
+    [
+        ("ışık", {"IŞIK faturası", "ışık geldi"}),
+        ("IŞIK", {"IŞIK faturası", "ışık geldi"}),
+        ("%", {"%100 indirim"}),
+        ("_", set()),
+    ],
+)
+def test_search_turkish_case_and_wildcards(client, q, expected):
+    for text in ("IŞIK faturası", "ışık geldi", "%100 indirim"):
+        client.post("/api/v1/messages", json={"text": text, "label": "ham"})
+    items = client.get("/api/v1/messages", params={"q": q}).json()["items"]
+    assert {m["text"] for m in items} == expected
+
+
 def test_pagination(client):
     for i in range(5):
         client.post("/api/v1/classify", json={"text": f"message number {i}"})
@@ -144,6 +160,18 @@ def test_retrain_uses_collected_labels(client, settings, tiny_frame, monkeypatch
 def test_missing_model_returns_503(tmp_path):
     settings = Settings(
         model_path=tmp_path / "nope.joblib",
+        metadata_path=tmp_path / "nope.json",
+        db_path=tmp_path / "db.sqlite",
+    )
+    with TestClient(create_app(settings)) as c:
+        assert c.get("/health").json()["status"] == "degraded"
+        assert c.post("/api/v1/classify", json={"text": "hi"}).status_code == 503
+
+
+def test_corrupt_model_does_not_block_startup(tmp_path):
+    (tmp_path / "bad.joblib").write_bytes(b"bozuk")
+    settings = Settings(
+        model_path=tmp_path / "bad.joblib",
         metadata_path=tmp_path / "nope.json",
         db_path=tmp_path / "db.sqlite",
     )

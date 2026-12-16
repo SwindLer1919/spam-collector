@@ -30,6 +30,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app.state.classifier.load()
         except FileNotFoundError as exc:
             logger.warning("%s (/classify 503 döndürecek)", exc)
+        except Exception:
+            logger.exception(
+                "Model dosyası okunamadı, `python -m ml.train` ile yeniden eğitin "
+                "(/classify 503 döndürecek)"
+            )
         yield
 
     app = FastAPI(

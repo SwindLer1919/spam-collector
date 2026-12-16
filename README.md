@@ -43,7 +43,7 @@ SMS ve e-posta metinlerini spam ya da normal olarak sınıflandıran bir web uyg
 | **LinearSVC (kalibre)** | **99.0%** | **99.2%** | 93.0% | **96.0%** |
 | LogisticRegression | 98.9% | 98.4% | 93.0% | 95.6% |
 | MultinomialNB | 98.7% | 96.8% | 93.0% | 94.8% |
-| ComplementNB | 98.4% | 93.7% | 93.0% | 93.3% |
+| ComplementNB | 98.3% | 93.0% | 93.0% | 93.0% |
 
 Test setindeki 904 normal mesajdan yalnızca 1'i yanlışlıkla spam sayıldı: içinde "$700", "$900" ve "!!!" geçen bir tatil mesajı. 128 spam'den 9'u kaçtı ve bunların hiçbirinde link ya da telefon numarası yoktu; çoğu sıradan bir sohbet mesajına benziyordu.
 
@@ -145,7 +145,7 @@ spam-collector/
 ## Testler
 
 ```bash
-pytest -q                          # 36 test
+pytest -q                          # 46 test
 ruff check . && ruff format --check .
 cd frontend && npm run lint && npm run build
 ```

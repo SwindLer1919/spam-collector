@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -102,6 +104,16 @@ def evaluate(pipe: Pipeline, X_test, y_test) -> dict[str, Any]:
     }
 
 
+def _write_atomic(path: Path, write: Callable[[Path], Any]) -> None:
+    # yazma yarıda kesilirse eski dosya bozulmadan kalsın
+    tmp = path.with_name(path.name + ".tmp")
+    try:
+        write(tmp)
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def train(
     db_path: Path | None = None,
     model_path: Path = MODEL_PATH,
@@ -141,7 +153,7 @@ def train(
     final = make_pipeline(candidate_models()[best_name]).fit(X, y)
 
     model_path.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump(final, model_path, compress=3)
+    _write_atomic(model_path, lambda p: joblib.dump(final, p, compress=3))
 
     metadata = {
         "model_name": best_name,
@@ -154,7 +166,8 @@ def train(
         "comparison": results,
         "training_seconds": round(time.perf_counter() - t0, 2),
     }
-    metadata_path.write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
+    payload = json.dumps(metadata, indent=2, ensure_ascii=False)
+    _write_atomic(metadata_path, lambda p: p.write_text(payload, encoding="utf-8"))
     log(f"Model kaydedildi: {model_path} ({metadata['training_seconds']} sn)")
     return metadata
 

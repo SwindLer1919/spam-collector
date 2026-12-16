@@ -21,6 +21,15 @@ def test_placeholders(raw, expected_token):
     assert expected_token in normalize_text(raw)
 
 
+@pytest.mark.parametrize("raw", ["ok.come home now", "see you.try again", "evet.trafik var"])
+def test_missing_space_after_period_is_not_url(raw):
+    assert "urltoken" not in normalize_text(raw)
+
+
+def test_turkish_dotless_i_matches_across_case():
+    assert normalize_text("KAZANDINIZ TIKLAYIN") == normalize_text("kazandınız tıklayın")
+
+
 def test_lowercase_and_turkish_dotted_i():
     assert normalize_text("İSTANBUL Merhaba") == "istanbul merhaba"
 

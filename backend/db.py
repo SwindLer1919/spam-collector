@@ -7,6 +7,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from ml.preprocess import fold_case
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS messages (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -41,6 +43,8 @@ class MessageStore:
     def _conn(self):
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
+        # SQLite'ın LIKE'ı Türkçe harflerde büyük/küçük ayrımını bilmiyor
+        conn.create_function("fold_case", 1, fold_case, deterministic=True)
         try:
             yield conn
             conn.commit()
@@ -113,8 +117,8 @@ class MessageStore:
         elif labeled is False:
             where.append("user_label IS NULL")
         if q:
-            where.append("text LIKE ?")
-            params.append(f"%{q}%")
+            where.append("instr(fold_case(text), ?) > 0")
+            params.append(fold_case(q))
         clause = f"WHERE {' AND '.join(where)}" if where else ""
         with self._conn() as conn:
             total = conn.execute(f"SELECT COUNT(*) FROM messages {clause}", params).fetchone()[0]

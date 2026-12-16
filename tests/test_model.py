@@ -1,6 +1,10 @@
 import json
 
+import joblib
+import pytest
+
 from backend.classifier import SpamClassifier, confidence_level
+from ml import train as train_module
 
 
 def test_training_writes_artifacts(model_dir):
@@ -14,6 +18,26 @@ def test_training_writes_artifacts(model_dir):
         "LinearSVC (calibrated)",
     }
     assert 0 <= meta["test_metrics"]["f1"] <= 1
+
+
+def test_interrupted_save_keeps_old_model(tmp_path, tiny_frame, monkeypatch):
+    model_path = tmp_path / "model.joblib"
+    model_path.write_bytes(b"eski model")
+
+    def broken_dump(obj, path, **kwargs):
+        path.write_bytes(b"yarim")
+        raise OSError("disk dolu")
+
+    monkeypatch.setattr(joblib, "dump", broken_dump)
+    with pytest.raises(OSError):
+        train_module.train(
+            model_path=model_path,
+            metadata_path=tmp_path / "metadata.json",
+            frame=tiny_frame,
+            verbose=False,
+        )
+    assert model_path.read_bytes() == b"eski model"
+    assert [p.name for p in tmp_path.iterdir()] == ["model.joblib"]
 
 
 def test_classifier_predicts_obvious_cases(model_dir):
