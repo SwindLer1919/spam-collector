@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { formatDate } from "./ui.jsx";
 
@@ -6,7 +6,6 @@ const pct = (v) => (v == null ? "—" : `${(v * 100).toFixed(1)}%`);
 
 export default function ModelPanel({ notify }) {
   const [info, setInfo] = useState(null);
-  const poll = useRef(null);
 
   const load = useCallback(async () => {
     try {
@@ -20,27 +19,25 @@ export default function ModelPanel({ notify }) {
 
   useEffect(() => {
     load();
-    return () => clearInterval(poll.current);
   }, [load]);
 
-  const startPolling = () => {
-    clearInterval(poll.current);
-    poll.current = setInterval(async () => {
+  // Sekme eğitim sürerken yeniden açılsa da takip devam eder.
+  const running = info?.training?.status === "running";
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(async () => {
       const data = await load();
       const st = data?.training?.status;
-      if (st && st !== "running") {
-        clearInterval(poll.current);
-        if (st === "done") notify("Model yeniden eğitildi ve yüklendi.", "ok");
-        if (st === "failed") notify(`Eğitim başarısız: ${data.training.error}`, "error");
-      }
+      if (st === "done") notify("Model yeniden eğitildi ve yüklendi.", "ok");
+      if (st === "failed") notify(`Eğitim başarısız: ${data.training.error}`, "error");
     }, 1500);
-  };
+    return () => clearInterval(timer);
+  }, [running, load, notify]);
 
   const retrain = async () => {
     try {
       await api.retrain();
       setInfo((i) => ({ ...i, training: { status: "running" } }));
-      startPolling();
     } catch (err) {
       notify(err.message, "error");
     }
@@ -50,7 +47,6 @@ export default function ModelPanel({ notify }) {
   const m = info.metadata ?? {};
   const t = m.test_metrics ?? {};
   const cm = t.confusion_matrix;
-  const running = info.training?.status === "running";
 
   return (
     <section className="stack">

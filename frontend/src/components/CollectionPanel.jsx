@@ -28,8 +28,14 @@ export default function CollectionPanel({ notify }) {
         api.messages({ ...params, q: query, limit: PAGE, offset: page * PAGE }),
         api.stats(),
       ]);
-      setData(list);
       setStats(s);
+      // silme ya da etiketleme bu sayfayı boşalttıysa son dolu sayfaya dön
+      const lastPage = Math.max(0, Math.ceil(list.total / PAGE) - 1);
+      if (page > lastPage) {
+        setPage(lastPage);
+        return;
+      }
+      setData(list);
     } catch (err) {
       notify(err.message, "error");
     } finally {
