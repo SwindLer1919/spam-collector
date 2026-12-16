@@ -22,16 +22,7 @@ SMS ve e-posta metinlerini spam ya da normal olarak sınıflandıran bir web uyg
 
 ## Nasıl çalışıyor?
 
-```mermaid
-flowchart LR
-    A[Mesaj] --> B[FastAPI]
-    B --> C[Model]
-    C --> D[Sonuç]
-    D -- kullanıcı düzeltmesi --> E[(SQLite)]
-    E -- yeniden eğit --> F[ml/train.py]
-    G[(UCI veri seti)] --> F
-    F --> C
-```
+![Sistem akışı](docs/architecture.svg)
 
 **Ön işleme.** Spam mesajlarda link, telefon numarası ve para tutarı her seferinde değişir ama bunların mesajda bulunması başlı başına bir ipucudur. Bu yüzden hepsi `urltoken`, `phonetoken`, `moneytoken` gibi sabit kelimelere çevrilir. Stop-word temizleme ya da kök bulma gibi dile bağlı adımlar yok, bu sayede aynı kod Türkçe mesajlarda da çalışır.
 
