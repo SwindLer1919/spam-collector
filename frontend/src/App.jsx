@@ -3,10 +3,12 @@ import { api } from "./api.js";
 import ClassifyPanel from "./components/ClassifyPanel.jsx";
 import CollectionPanel from "./components/CollectionPanel.jsx";
 import ModelPanel from "./components/ModelPanel.jsx";
+import TrendsPanel from "./components/TrendsPanel.jsx";
 
 const TABS = [
   { id: "classify", label: "Kontrol et" },
   { id: "collection", label: "Koleksiyon" },
+  { id: "trends", label: "İstatistik" },
   { id: "model", label: "Model" },
 ];
 
@@ -75,6 +77,7 @@ export default function App() {
       <main>
         {tab === "classify" && <ClassifyPanel notify={notify} />}
         {tab === "collection" && <CollectionPanel notify={notify} />}
+        {tab === "trends" && <TrendsPanel notify={notify} />}
         {tab === "model" && <ModelPanel notify={notify} />}
       </main>
 

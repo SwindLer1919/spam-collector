@@ -1,18 +1,28 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
-import { formatDate, LabelBadge } from "./ui.jsx";
+import SyncBar from "./SyncBar.jsx";
+import { CATEGORIES, formatDate, LabelBadge, LinkWarnings } from "./ui.jsx";
 
 const FILTERS = [
   { id: "all", label: "Tümü", params: {} },
   { id: "spam", label: "Spam", params: { label: "spam" } },
   { id: "ham", label: "Normal", params: { label: "ham" } },
+  { id: "uncertain", label: "Emin değilim", params: { uncertain: true } },
   { id: "unlabeled", label: "Onay bekleyen", params: { labeled: false } },
   { id: "labeled", label: "Etiketli", params: { labeled: true } },
 ];
 const PAGE = 20;
+const SOURCES = {
+  report: "bildirildi",
+  imessage: "SMS",
+  gmail: "e-posta",
+  telegram: "Telegram",
+  import: "CSV",
+};
 
 export default function CollectionPanel({ notify }) {
   const [filter, setFilter] = useState("all");
+  const [category, setCategory] = useState("");
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
@@ -25,7 +35,7 @@ export default function CollectionPanel({ notify }) {
     try {
       const params = FILTERS.find((f) => f.id === filter).params;
       const [list, s] = await Promise.all([
-        api.messages({ ...params, q: query, limit: PAGE, offset: page * PAGE }),
+        api.messages({ ...params, category, q: query, limit: PAGE, offset: page * PAGE }),
         api.stats(),
       ]);
       setStats(s);
@@ -41,7 +51,7 @@ export default function CollectionPanel({ notify }) {
     } finally {
       setLoading(false);
     }
-  }, [filter, query, page, notify]);
+  }, [filter, category, query, page, notify]);
 
   useEffect(() => {
     load();
@@ -55,9 +65,9 @@ export default function CollectionPanel({ notify }) {
     return () => clearTimeout(t);
   }, [q]);
 
-  const label = async (id, value) => {
+  const label = async (id, value, kind) => {
     try {
-      await api.feedback(id, value);
+      await api.feedback(id, value, kind);
       load();
     } catch (err) {
       notify(err.message, "error");
@@ -88,7 +98,12 @@ export default function CollectionPanel({ notify }) {
         </div>
       )}
 
-      <ReportForm notify={notify} onAdded={load} />
+      <SyncBar notify={notify} onNew={load} />
+
+      <div className="row gap wrap">
+        <ReportForm notify={notify} onAdded={load} />
+        <CsvButtons notify={notify} onImported={load} />
+      </div>
 
       <div className="card">
         <div className="card-head wrap">
@@ -103,9 +118,26 @@ export default function CollectionPanel({ notify }) {
                 }}
               >
                 {f.label}
+                {f.id === "uncertain" && stats?.uncertain > 0 && ` (${stats.uncertain})`}
               </button>
             ))}
           </div>
+          <select
+            className="select"
+            aria-label="Spam türü"
+            value={category}
+            onChange={(e) => {
+              setCategory(e.target.value);
+              setPage(0);
+            }}
+          >
+            <option value="">Tüm türler</option>
+            {Object.entries(CATEGORIES).map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
           <input
             className="search"
             type="search"
@@ -114,6 +146,13 @@ export default function CollectionPanel({ notify }) {
             onChange={(e) => setQ(e.target.value)}
           />
         </div>
+
+        {filter === "uncertain" && (
+          <p className="muted small">
+            Modelin en kararsız kaldığı mesajlar önce gelir. Bunları etiketlemek modeli en hızlı
+            geliştirir.
+          </p>
+        )}
 
         {loading && data.items.length === 0 ? (
           <p className="muted pad">Yükleniyor…</p>
@@ -173,13 +212,29 @@ function MessageRow({ m, onLabel, onDelete }) {
           ) : (
             <span className="tag">tahmin</span>
           )}
-          {m.source === "report" && <span className="tag">bildirildi</span>}
+          {SOURCES[m.source] && <span className="tag">{SOURCES[m.source]}</span>}
+          {effective === "spam" && (
+            <select
+              className="select select-mini"
+              aria-label="Spam türü"
+              value={m.category ?? "diger"}
+              onChange={(e) => onLabel(m.id, "spam", e.target.value)}
+            >
+              {Object.entries(CATEGORIES).map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          )}
           {m.spam_probability != null && (
             <span className="mono small muted">{(m.spam_probability * 100).toFixed(0)}%</span>
           )}
-          <span className="small muted">{formatDate(m.created_at)}</span>
+          <span className="small muted">{formatDate(m.received_at ?? m.created_at)}</span>
         </div>
+        {m.sender && <p className="small muted">{m.sender}</p>}
         <p className="msg-text">{m.text}</p>
+        <LinkWarnings links={m.links} />
       </div>
       <div className="msg-actions">
         <button
@@ -201,6 +256,44 @@ function MessageRow({ m, onLabel, onDelete }) {
         </button>
       </div>
     </li>
+  );
+}
+
+function CsvButtons({ notify, onImported }) {
+  const input = useRef(null);
+  const [busy, setBusy] = useState(false);
+
+  const upload = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = ""; // aynı dosya yeniden seçilebilsin
+    if (!file) return;
+    setBusy(true);
+    try {
+      const r = await api.importCsv(await file.text());
+      notify(`${r.added} eklendi, ${r.updated} etiketlendi, ${r.skipped} atlandı.`, "ok");
+      onImported();
+    } catch (err) {
+      notify(err.message, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <input ref={input} type="file" accept=".csv,.tsv,text/csv" hidden onChange={upload} />
+      <button
+        className="ghost"
+        disabled={busy}
+        onClick={() => input.current.click()}
+        title="“mesaj” ve isteğe bağlı “etiket” (spam / normal) sütunları olan bir dosya"
+      >
+        {busy ? "Yükleniyor…" : "CSV yükle"}
+      </button>
+      <a className="ghost" href={api.exportUrl} download>
+        CSV indir
+      </a>
+    </>
   );
 }
 

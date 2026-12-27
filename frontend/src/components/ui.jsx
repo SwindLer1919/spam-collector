@@ -32,3 +32,31 @@ export function formatDate(iso) {
     minute: "2-digit",
   });
 }
+
+export const CATEGORIES = {
+  banka: "Banka / hesap",
+  kargo: "Sahte kargo",
+  resmi: "Resmî kurum / borç",
+  bahis: "Bahis / kumar",
+  yatirim: "Yatırım / iş vaadi",
+  odul: "Ödül / çekiliş",
+  kampanya: "Reklam / kampanya",
+  diger: "Diğer",
+};
+
+export function LinkWarnings({ links = [] }) {
+  const risky = links.filter((l) => l.warnings.length > 0);
+  if (risky.length === 0) return null;
+  return (
+    <ul className="links">
+      {risky.map((l) => (
+        <li key={l.url} className={l.risk === "yüksek" ? "link-high" : "link-mid"}>
+          <b className="mono">{l.domain || l.url}</b>
+          <span className="small">
+            {l.risk === "yüksek" ? "⚠ Riskli" : "Dikkat"}: {l.warnings.join(" · ")}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}

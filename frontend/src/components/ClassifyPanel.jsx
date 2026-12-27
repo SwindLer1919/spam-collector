@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api } from "../api.js";
-import { LabelBadge, ProbabilityBar } from "./ui.jsx";
+import { CATEGORIES, LabelBadge, LinkWarnings, ProbabilityBar } from "./ui.jsx";
 
 const EXAMPLES = [
   "WINNER!! You have won a £1000 cash prize. Call 09061701461 now to claim!",
@@ -142,10 +142,13 @@ function ResultView({ result, notify }) {
     <div className={`result result-${result.label}`} key={result.id}>
       <div className="result-head">
         <LabelBadge label={result.label} large />
-        <span className="muted small">Güven: {result.confidence_level}</span>
+        <span className="muted small">
+          {result.category && `${CATEGORIES[result.category]} · `}Güven: {result.confidence_level}
+        </span>
       </div>
       <ProbabilityBar value={result.spam_probability} />
       <blockquote>{result.text}</blockquote>
+      <LinkWarnings links={result.links} />
 
       {result.keywords.length > 0 && (
         <div className="terms">
