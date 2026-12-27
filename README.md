@@ -21,9 +21,11 @@ SMS ve e-posta metinlerini spam ya da normal olarak sınıflandıran bir web uyg
 - **Telegram botu:** Şüpheli mesajı bota iletip yanıt alırsın (isteğe bağlı).
 - **Model karşılaştırma:** Dört model aynı özelliklerle eğitilir, en iyisi otomatik seçilir. Metrikler ve karışıklık matrisi arayüzde görünür.
 
-| Koleksiyon | Model |
-|---|---|
-| ![Koleksiyon ekranı](docs/collection.png) | ![Model ekranı](docs/model.png) |
+| Koleksiyon | İstatistik | Model |
+|---|---|---|
+| ![Koleksiyon ekranı](docs/collection.png) | ![İstatistik ekranı](docs/trends.png) | ![Model ekranı](docs/model.png) |
+
+Görüntülerdeki mesajlar ve gönderenler örnektir.
 
 ## Nasıl çalışıyor?
 
