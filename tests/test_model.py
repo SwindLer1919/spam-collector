@@ -37,7 +37,7 @@ def test_interrupted_save_keeps_old_model(tmp_path, tiny_frame, monkeypatch):
             verbose=False,
         )
     assert model_path.read_bytes() == b"eski model"
-    assert [p.name for p in tmp_path.iterdir()] == ["model.joblib"]
+    assert [p.name for p in tmp_path.rglob("*") if p.is_file()] == ["model.joblib"]
 
 
 def test_classifier_predicts_obvious_cases(model_dir):

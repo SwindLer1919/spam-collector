@@ -12,6 +12,8 @@ data/*.db
 models/*.joblib
 models/metadata.json
 models/*.tmp
+models/history/
+models/berturk_comparison.json
 
 # frontend
 frontend/node_modules/

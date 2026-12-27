@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import io
 import sqlite3
 import urllib.request
@@ -11,11 +12,20 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent.parent
 RAW_DIR = ROOT / "data" / "raw"
 BASE_DATASET = RAW_DIR / "sms_spam.tsv"
+TURKISH_DATASET = RAW_DIR / "turkish_sms.csv"
+SEED_DIR = ROOT / "data" / "seed"
+TURKISH_SEED = SEED_DIR / "turkish_train.csv"
+TURKISH_EVAL = SEED_DIR / "turkish_eval.csv"
 
 # UCI erişilemezse aynı dosyanın GitHub kopyası
 UCI_ZIP_URL = "https://archive.ics.uci.edu/static/public/228/sms+spam+collection.zip"
 MIRROR_TSV_URL = (
     "https://raw.githubusercontent.com/justmarkham/pycon-2016-tutorial/master/data/sms.tsv"
+)
+# Karasoy & Ballı (2021), https://doi.org/10.1007/s13369-021-06187-1
+TURKISH_CSV_URL = (
+    "https://raw.githubusercontent.com/onrkrsy/TurkishSMS-Collection/"
+    "1bf571bf52dbd1f3b1f87110112da64983751f96/TurkishSMSCollection.csv"
 )
 
 
@@ -41,6 +51,36 @@ def download_dataset(force: bool = False) -> Path:
     BASE_DATASET.write_bytes(content)
     print(f"Veri seti kaydedildi: {BASE_DATASET}")
     return BASE_DATASET
+
+
+def download_turkish_dataset(force: bool = False) -> Path:
+    if TURKISH_DATASET.exists() and not force:
+        print(f"Türkçe veri seti zaten mevcut: {TURKISH_DATASET}")
+        return TURKISH_DATASET
+    RAW_DIR.mkdir(parents=True, exist_ok=True)
+    TURKISH_DATASET.write_bytes(_fetch(TURKISH_CSV_URL))
+    print(f"Türkçe veri seti kaydedildi: {TURKISH_DATASET}")
+    return TURKISH_DATASET
+
+
+def load_turkish_dataset(path: Path = TURKISH_DATASET) -> pd.DataFrame:
+    if not path.exists():
+        return pd.DataFrame(columns=["text", "label", "source"])
+    labels = {"1": "spam", "2": "ham"}
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        rows = [
+            (r[0], labels[r[1]], "tr_sms")
+            for r in csv.reader(f, delimiter=";")
+            if len(r) == 3 and r[1] in labels
+        ]
+    return pd.DataFrame(rows, columns=["text", "label", "source"])
+
+
+def load_seed(path: Path, source: str) -> pd.DataFrame:
+    """Elle yazılmış örnekler: açık veri setlerinde olmayan banka, kargo, kod mesajları."""
+    df = pd.read_csv(path, sep=";", encoding="utf-8")
+    df["source"] = source
+    return df[["text", "label", "source"]]
 
 
 def load_base_dataset(path: Path = BASE_DATASET) -> pd.DataFrame:
@@ -74,9 +114,13 @@ def load_collected(db_path: Path | None) -> pd.DataFrame:
 
 
 def build_training_frame(db_path: Path | None = None) -> pd.DataFrame:
-    base = load_base_dataset()
-    collected = load_collected(db_path)
-    df = pd.concat([base, collected], ignore_index=True)
+    parts = [
+        load_base_dataset(),
+        load_turkish_dataset(),
+        load_seed(TURKISH_SEED, "seed"),
+        load_collected(db_path),
+    ]
+    df = pd.concat([p for p in parts if not p.empty], ignore_index=True)
     df["text"] = df["text"].astype(str).str.strip()
     df = df[df["text"] != ""]
     # aynı metin iki kez varsa kullanıcının etiketi kalsın

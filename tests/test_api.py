@@ -70,6 +70,7 @@ def test_feedback_flow_and_stats(client):
         "ham": int(corrected == "ham"),
         "labeled": 1,
         "corrections": 1,
+        "uncertain": 0,
     }
 
 
@@ -163,7 +164,7 @@ def test_missing_model_returns_503(tmp_path):
         metadata_path=tmp_path / "nope.json",
         db_path=tmp_path / "db.sqlite",
     )
-    with TestClient(create_app(settings)) as c:
+    with TestClient(create_app(settings), base_url="http://localhost") as c:
         assert c.get("/health").json()["status"] == "degraded"
         assert c.post("/api/v1/classify", json={"text": "hi"}).status_code == 503
 
@@ -175,6 +176,6 @@ def test_corrupt_model_does_not_block_startup(tmp_path):
         metadata_path=tmp_path / "nope.json",
         db_path=tmp_path / "db.sqlite",
     )
-    with TestClient(create_app(settings)) as c:
+    with TestClient(create_app(settings), base_url="http://localhost") as c:
         assert c.get("/health").json()["status"] == "degraded"
         assert c.post("/api/v1/classify", json={"text": "hi"}).status_code == 503

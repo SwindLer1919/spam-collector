@@ -1,0 +1,4 @@
+# Yalnızca `python -m ml.compare_berturk` için; uygulamanın kendisi bunlara ihtiyaç duymaz
+-r requirements.txt
+torch>=2.4
+transformers>=4.45

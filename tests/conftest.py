@@ -38,6 +38,10 @@ HAM = [
 ] * 2
 
 
+# Testler geliştiricinin .env dosyasını okumasın: gerçek SMS ya da e-postaya bağlanabilir.
+Settings.model_config["env_file"] = None
+
+
 @pytest.fixture(scope="session")
 def tiny_frame() -> pd.DataFrame:
     rows = [(t, "spam") for t in SPAM] + [(t, "ham") for t in HAM]
@@ -70,5 +74,5 @@ def settings(model_dir, tmp_path) -> Settings:
 
 @pytest.fixture
 def client(settings):
-    with TestClient(create_app(settings)) as c:
+    with TestClient(create_app(settings), base_url="http://localhost") as c:
         yield c

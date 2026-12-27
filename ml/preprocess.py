@@ -14,19 +14,31 @@ _NUMBER_RE = re.compile(r"\b\d+\b")
 _REPEAT_RE = re.compile(r"(.)\1{3,}")
 _SPACE_RE = re.compile(r"\s+")
 
+# Kayıtlı bir model yalnızca eğitildiği ön işlemeyle doğru çalışır.
+# normalize_text değişirse bu sayıyı artır; eski sürümler uyumsuz sayılır.
+PREPROCESS_VERSION = 2
+
 # lower() "İ" harfini "i̇", "I" harfini "i" yapıyor. "ı" da "i" olunca
 # "KAZANDINIZ" ile "kazandınız" aynı kelimeye dönüşüyor.
 _TR_MAP = str.maketrans({"İ": "i", "ı": "i"})
+
+# SMS'lerin bir kısmı "Bugune ozel" gibi Türkçe karaktersiz yazılıyor. Harfler
+# eşitlenmezse model "karaktersiz = spam" kestirmesini öğreniyor.
+_ASCII_MAP = str.maketrans("şğüöçâîû", "sguocaiu")
 
 
 def fold_case(text: str) -> str:
     return text.translate(_TR_MAP).lower()
 
 
+def fold_ascii(text: str) -> str:
+    return fold_case(text).translate(_ASCII_MAP)
+
+
 def normalize_text(text: str) -> str:
     if not isinstance(text, str):
         text = "" if text is None else str(text)
-    t = fold_case(text)
+    t = fold_ascii(text)
     t = _EMAIL_RE.sub(" emailtoken ", t)
     t = _URL_RE.sub(" urltoken ", t)
     t = _MONEY_RE.sub(" moneytoken ", t)
